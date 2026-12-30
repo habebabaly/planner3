@@ -1,6 +1,6 @@
 {
- "name": "المقر الرقمي الشخصي",
- "short_name": "2027",
+ "name": "my planner",
+ "short_name": "my planner",
  "lang": "ar",
  "dir": "rtl",
  "start_url": "./",
