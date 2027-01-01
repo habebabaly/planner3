@@ -2816,6 +2816,27 @@ button.env-seal{cursor:pointer;animation:sealpulse 1.6s ease-in-out infinite}
 @keyframes wlspin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.wl *,.wl-leave,.glance>*{animation:none!important;transition:none!important}.wl-par{translate:none}}
 </style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&display=swap">
+<style>
+.niy-back{position:fixed;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(40,38,24,.55);animation:niyfade .35s ease both}
+.niy-card{position:relative;width:100%;max-width:420px;max-height:92vh;overflow-y:auto;padding:30px 22px 22px;border-radius:28px;text-align:center;background:linear-gradient(180deg,#FBF7EC,#F2EAD6);color:#3F4130;border:1px solid #D9CCAE;box-shadow:0 20px 60px rgba(40,38,24,.35);animation:niyrise .5s cubic-bezier(.2,.7,.2,1) both}
+.niy-x{position:absolute;top:10px;inset-inline-end:14px;width:36px;height:36px;color:#8A8466}
+.niy-pause{font-family:'Amiri','Tajawal',serif;font-size:1.35rem;line-height:1.9;color:#5C6140;padding:0 18px}
+.niy-line{display:block;width:64px;height:1px;margin:10px auto;background:#B9A978}
+.niy-task{font-weight:700;margin-bottom:6px;overflow-wrap:anywhere}
+.niy-chips{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:8px 0}
+.niy-chips button{padding:6px 14px;border-radius:999px;border:1px solid #C9BC98;font-size:.9rem;color:#3F4130}
+.niy-chips button[aria-pressed=true]{background:#6B7048;border-color:#6B7048;color:#FBF7EC}
+.niy-text{font-family:'Amiri','Tajawal',serif;font-size:1.25rem;line-height:2.1;white-space:pre-line;margin:14px 0;overflow-wrap:anywhere;animation:niyfade .5s ease both}
+.niy-btns{display:flex;flex-direction:column;gap:8px;margin-top:14px}
+.niy-ok{padding:13px;border-radius:999px;background:#6B7048;color:#FBF7EC;font-weight:700}
+.niy-skip{padding:8px;color:#7A7458;text-decoration:underline;text-underline-offset:4px}
+.niy-toast{position:fixed;z-index:75;left:50%;transform:translateX(-50%);bottom:18px;max-width:calc(100vw - 32px);width:max-content;padding:10px 18px;border-radius:999px;background:#6B7048;color:#FBF7EC;font-size:.9rem;text-align:center}
+.task-start{flex:0 0 auto;width:34px;height:34px;border-radius:999px;border:1px solid var(--hair);color:var(--num);font-size:.7rem}
+@keyframes niyfade{from{opacity:0}to{opacity:1}}
+@keyframes niyrise{from{opacity:0;transform:translateY(18px) scale(.97)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.niy-back,.niy-card,.niy-text{animation:none}}
+</style>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -3030,7 +3051,7 @@ const wantByDefault = c => (c === 'beauty' || c === 'shopping' ? 'want' : 'need'
 const amountOf = v => Math.max(0, Math.round((Number(v) || 0) * 100) / 100);
 const empty = () => ({ habits: [], tasks: [], priorities: {}, goals: [], journal: {}, manifest: [], identity: '', vision: [],
   name: '', onboarded: false, lang: 'ar', bills: [], expenses: [], remindOn: false, remindTime: '09:00', notified: '', focus: [], time: [], shopping: [], theme: 'plum',
-  reminders: [], weekReviews: {}, wheelNames: {}, myLists: {}, weekGoals: {}, monthGoals: {}, ...extraEmpty(), ...deenEmpty(), ...moreEmpty(), ...upEmpty(), highlights: {}, intentions: {}, hours: {}, moods: {}, note: '', focusGoal: 60, timer: timerFields({}), study: [], incomes: [], savings: [], fgoals: [], budget: {} });
+  reminders: [], niyyah: { text: {}, off: {}, custom: [] }, weekReviews: {}, wheelNames: {}, myLists: {}, weekGoals: {}, monthGoals: {}, ...extraEmpty(), ...deenEmpty(), ...moreEmpty(), ...upEmpty(), highlights: {}, intentions: {}, hours: {}, moods: {}, note: '', focusGoal: 60, timer: timerFields({}), study: [], incomes: [], savings: [], fgoals: [], budget: {} });
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const str = v => (typeof v === 'string' ? v : '');
 const arr = v => (Array.isArray(v) ? v : []);
@@ -3046,6 +3067,7 @@ const glanceFields = raw => ({
   mode: raw.mode === 'light' || raw.mode === 'dark' ? raw.mode : '',
   weekGoals: Object.fromEntries(Object.entries(gObj(raw.weekGoals)).filter(([k, v]) => isKey(k) && str(v))),
   monthGoals: Object.fromEntries(Object.entries(gObj(raw.monthGoals)).filter(([k, v]) => /^\d{4}-\d{2}$/.test(k) && Array.isArray(v)).map(([k, v]) => [k, v.filter(x => x && str(x.id)).map(x => ({ id: x.id, side: str(x.side), text: str(x.text) }))])),
+  niyyah: (n => ({ text: Object.fromEntries(Object.entries(gObj(n.text)).filter(([, v]) => str(v))), off: Object.fromEntries(Object.entries(gObj(n.off)).filter(([, v]) => v === true)), custom: arr(n.custom).filter(x => x && str(x.id)).map(x => ({ id: x.id, name: str(x.name) })) }))(gObj(raw.niyyah)),
   wheelNames: Object.fromEntries(Object.entries(gObj(raw.wheelNames)).filter(([, v]) => str(v)).map(([k, v]) => [k, str(v)]))
 });
 function sanitize(raw) {
@@ -3061,7 +3083,7 @@ function sanitize(raw) {
   const tasks = raw.tasks.filter(t => t && str(t.title).trim()).map(t => ({
     id: str(t.id) || uid(), title: str(t.title), project: str(t.project),
     due: isKey(t.due) ? t.due : '', habitId: ids.has(t.habitId) ? t.habitId : '',
-    doneAt: isKey(t.doneAt) ? t.doneAt : '', marked: isKey(t.marked) ? t.marked : '', moved: arr(t.moved).filter(isKey)
+    doneAt: isKey(t.doneAt) ? t.doneAt : '', marked: isKey(t.marked) ? t.marked : '', moved: arr(t.moved).filter(isKey), ...(str(t.cat) ? { cat: t.cat } : {})
   }));
   const priorities = {}, journal = {};
   Object.keys(raw.priorities || {}).forEach(k => {
@@ -3284,6 +3306,7 @@ function AddLine({ placeholder, onAdd }) {
 
 /* ---------- المهام ---------- */
 function TaskRow({ task, today, habits, actions, onEdit, showProject }) {
+  const niy = window.__niyNames ? window.__niyNames(task.cat) : '';
   const habit = habits.find(h => h.id === task.habitId);
   const done = !!task.doneAt;
   const late = !done && task.due && task.due < today;
@@ -3296,20 +3319,22 @@ function TaskRow({ task, today, habits, actions, onEdit, showProject }) {
           ${task.due && html`<span className=${late ? 'text-[var(--num)]' : ''}>${late ? T.late + ': ' : ''}${task.due === today ? T.today : fmt(task.due, { day: 'numeric', month: 'short' })}</span>`}
           ${showProject && task.project && html`<span>${task.project}</span>`}
           ${habit && html`<span>${habit.name}</span>`}
+          ${niy && html`<span className="task-cat">${niy}</span>`}
         </div>
       </div>
+      <${StartButton} task=${task}/>
       ${onEdit && html`<button type="button" className=${iconBtn} aria-label=${T.edit + ': ' + task.title} onClick=${() => onEdit(task)}><${Icon} d=${I.edit}/></button>
         <${DeleteButton} label=${T.del + ': ' + task.title} onConfirm=${() => actions.deleteTask(task.id)}/>`}
     </li>`;
 }
 
 function TaskForm({ task, projects, habits, onSave, onClose }) {
-  const [f, setF] = useState({ title: task.title || '', project: task.project || '', due: task.due || '', habitId: task.habitId || '' });
+  const [f, setF] = useState({ title: task.title || '', project: task.project || '', due: task.due || '', habitId: task.habitId || '', cat: task.cat || '' });
   const set = k => e => setF({ ...f, [k]: e.target.value });
   const submit = e => {
     e.preventDefault();
     if (!f.title.trim()) return;
-    onSave({ id: task.id, title: f.title.trim(), project: f.project.trim(), due: f.due, habitId: f.habitId });
+    onSave({ id: task.id, title: f.title.trim(), project: f.project.trim(), due: f.due, habitId: f.habitId, cat: f.cat });
     onClose();
   };
   return html`
@@ -3324,6 +3349,7 @@ function TaskForm({ task, projects, habits, onSave, onClose }) {
             <option value="">${T.none}</option>
             ${habits.map(h => html`<option key=${h.id} value=${h.id}>${h.name}</option>`)}
           </select></label>
+        ${window.__data && html`<${NiyyahSelect} data=${window.__data} value=${f.cat} onChange=${v => setF({ ...f, cat: v })}/>`}
         <div className="flex gap-3 pt-2">
           <button className=${dark + ' flex-1'} disabled=${!f.title.trim()}>${T.save}</button>
           <button type="button" className=${quiet} onClick=${onClose}>${T.cancel}</button>
@@ -3331,6 +3357,70 @@ function TaskForm({ task, projects, habits, onSave, onClose }) {
       </form>
     <//>`;
 }
+
+/* ---------- تجديد النية ---------- */
+const NIY_KINDS = ['study', 'work', 'family', 'care', 'out', 'rest'];
+const niyNames = () => ({ study: Lx('مذاكرة', 'Studying'), work: Lx('شغل', 'Work'), family: Lx('مساعدة أهلي', 'Family'), care: Lx('عناية بنفسي', 'Personal care'), out: Lx('خروج', 'Going out'), rest: Lx('راحة ونوم', 'Rest and sleep') });
+const niyDefaults = () => ({
+  study: Lx('قبل أن تبدئي، جددي نيتك.\n«اللهم إني نويت طلب العلم النافع، وأن أجعل علمي نافعًا لي ولغيري، وأن يكون سعيي ابتغاء مرضاتك.»', 'Before you begin, renew your intention.\n“O Allah, I intend to seek useful knowledge, to benefit myself and others with it, and to do this seeking Your pleasure.”'),
+  work: Lx('جددي نيتك، فالسعي في طلب الرزق الحلال وإتقان العمل من أبواب الخير.', 'Renew your intention: earning a lawful living and doing your work well are doors to good.'),
+  family: Lx('احتسبي نيتك، واجعلي إحسانك إلى أهلك ابتغاءً لرضا الله.', 'Make your kindness to your family for the sake of Allah.'),
+  care: Lx('جددي نيتك، واجعلي عنايتك بنفسك حفظًا لأمانة الله، وقوةً على طاعته.', 'Care for yourself as a trust from Allah, and as strength to obey Him.'),
+  out: Lx('جددي نيتك، واجعلي خروجك في قضاء حوائجك والسعي فيما ينفعك.', 'Renew your intention: go out to meet your needs and seek what benefits you.'),
+  rest: Lx('احتسبي راحتك، وانوي بها الاستعانة على طاعة الله وأداء مسؤولياتك.', 'Rest with the intention of gaining strength to obey Allah and meet your duties.')
+});
+const niyOf = data => ({ text: {}, off: {}, custom: [], ...data.niyyah });
+const niyList = data => [...NIY_KINDS.map(id => ({ id, name: niyNames()[id] })), ...niyOf(data).custom.map(c => ({ id: c.id, name: c.name || Lx('نشاط خاص', 'Custom') }))];
+const niyKnown = (data, id) => niyList(data).some(x => x.id === id);
+const niyText = (data, id) => niyOf(data).text[id] || niyDefaults()[id] || '';
+const timerCat = (data, t) => (niyKnown(data, t.cat) ? t.cat : t.mode !== 'focus' ? 'rest' : t.type === 'work' ? 'work' : t.type === 'other' ? '' : 'study');
+let askNiyyah = () => {};
+
+function NiyyahHost({ data, actions }) {
+  const [req, setReq] = useState(null), [cat, setCat] = useState(''), [toast, setToast] = useState('');
+  const latest = useRef(data); latest.current = data;
+  askNiyyah = r => { const c = niyKnown(latest.current, r.cat) ? r.cat : '';
+    // تذكير النوع ده مقفول: ابدأ على طول (إلا لو هي اللي طلبته)
+    if (!r.manual && c && niyOf(latest.current).off[c]) { const m = r.onStart && r.onStart(c); if (m) setToast(m); return; }
+    setCat(c); setReq(r); };
+  useEffect(() => { if (!toast) return; const id = setTimeout(() => setToast(''), 4000); return () => clearTimeout(id); }, [toast]);
+  useEffect(() => { if (!req) return; const esc = e => e.key === 'Escape' && setReq(null); window.addEventListener('keydown', esc); return () => window.removeEventListener('keydown', esc); }, [req]);
+  const go = () => { const m = req.onStart && req.onStart(cat); setReq(null); if (m) setToast(m); };
+  const text = cat ? niyText(data, cat) : '';
+  return html`<${React.Fragment}>
+    ${toast && html`<div className="niy-toast" role="status">${toast}</div>`}
+    ${req && html`<div className="niy-back" onClick=${e => e.target === e.currentTarget && setReq(null)}>
+      <div className="niy-card" role="dialog" aria-modal="true" aria-label=${Lx('تجديد النية', 'Renew your intention')} dir=${T.dir}>
+        <button type="button" className="niy-x" aria-label=${Lx('إغلاق', 'Close')} onClick=${() => setReq(null)}>✕</button>
+        <p className="niy-pause">${Lx('توقفي لحظة... ماذا تنوين بهذا العمل؟', 'Pause for a moment… what do you intend by this?')}</p>
+        <i className="niy-line"></i>
+        ${req.title && html`<p className="niy-task" dir="auto">${req.title}</p>`}
+        ${(req.manual || !req.cat || !niyKnown(data, req.cat)) && html`<div className="niy-chips">${niyList(data).map(c => html`<button type="button" key=${c.id} data-cat=${c.id} aria-pressed=${cat === c.id} onClick=${() => setCat(c.id)}>${c.name}</button>`)}</div>`}
+        ${cat && html`<p key=${cat} className="niy-text" dir="auto">${text || Lx('استحضري نيتك في قلبك.', 'Hold your intention in your heart.')}</p>`}
+        <div className="niy-btns">
+          <button type="button" autoFocus className="niy-ok" onClick=${go}>${req.onStart ? Lx('جدّدت نيتي، ابدأ', 'I renewed it, start') : Lx('جدّدت نيتي', 'I renewed it')}</button>
+          <button type="button" className="niy-skip" onClick=${req.onStart ? go : () => setReq(null)}>${Lx('تخطي الآن', 'Skip for now')}</button></div>
+      </div></div>`}
+  <//>`;
+}
+function NiyyahSettings({ data, actions }) {
+  const n = niyOf(data), save = p => actions.patch({ niyyah: { ...n, ...p } });
+  const [name, setName] = useState('');
+  const setText = (id, v) => { const text = { ...n.text }; if (v && v !== niyDefaults()[id]) text[id] = v; else delete text[id]; save({ text }); };
+  const toggle = id => { const off = { ...n.off }; if (off[id]) delete off[id]; else off[id] = true; save({ off }); };
+  const add = e => { e.preventDefault(); if (!name.trim()) return; save({ custom: [...n.custom, { id: 'c' + uid(), name: name.trim() }] }); setName(''); };
+  return html`<${Card} title=${Lx('تذكير تجديد النية', 'Intention reminders')} className="niy-settings">
+    <p className="cap">${Lx('علّمي على النشاط اللي عايزة تذكيره، واكتبي النية بصيغتك.', 'Tick the activities to be reminded about, and word each intention your way.')}</p>
+    <ul className="rows">${niyList(data).map(c => { const custom = !NIY_KINDS.includes(c.id);
+      return html`<li key=${c.id} className="py-2" data-niy=${c.id}><div className="flex items-center gap-2">
+        <label className="flex items-center gap-2 flex-1 min-w-0"><input type="checkbox" checked=${!n.off[c.id]} onChange=${() => toggle(c.id)}/><span className="break-words">${c.name}</span></label>
+        ${custom && html`<${DeleteButton} label=${T.del + ': ' + c.name} onConfirm=${() => save({ custom: n.custom.filter(x => x.id !== c.id) })}/>`}</div>
+        <textarea rows="2" dir="auto" maxLength="600" className="w-full bg-transparent border-b border-[var(--hair)] text-sm leading-relaxed resize-y focus:outline-none" aria-label=${Lx('نية', 'Intention') + ' ' + c.name} placeholder=${custom ? Lx('اكتبي نيتك لهذا النشاط', 'Write your intention') : ''}
+          value=${n.text[c.id] !== undefined ? n.text[c.id] : niyDefaults()[c.id] || ''} onChange=${e => setText(c.id, e.target.value)}></textarea></li>`; })}</ul>
+    <form onSubmit=${add} className="flex gap-2 mt-2"><input dir="auto" maxLength="40" className="line niy-new flex-1 min-w-0" aria-label=${Lx('نشاط خاص جديد', 'New custom activity')} placeholder=${Lx('نشاط خاص جديد', 'New custom activity')} value=${name} onChange=${e => setName(e.target.value)}/><button className=${'niy-add ' + quiet}>${Lx('ضيفي', 'Add')}</button></form><//>`;
+}
+const NiyyahSelect = ({ data, value, onChange, label }) => html`<label className="cap block">${label || Lx('النشاط (للنية)', 'Activity (intention)')}<select className="line niy-select text-[var(--ink)]" value=${value} onChange=${e => onChange(e.target.value)}><option value="">${T.none}</option>${niyList(data).map(c => html`<option key=${c.id} value=${c.id}>${c.name}</option>`)}</select></label>`;
+const StartButton = ({ task }) => (window.__startTask && !task.doneAt ? html`<button type="button" className="task-start" aria-label=${Lx('ابدئي', 'Start') + ': ' + task.title} onClick=${() => window.__startTask(task)}>▶</button>` : null);
 
 /* ---------- قوايمي: الأذكار والسنن والسبحة تتعدل ---------- */
 const listOf = (data, kind, names) => data.myLists[kind] || names.map((_, i) => ({ id: 'i' + i }));
@@ -4958,6 +5048,7 @@ function Settings({ data, today, actions, importData, toggleLang }) {
         <//>
         <${Card} title=${T.g.pref}><${GenderPick} value=${data.gender} auto=${true} onPick=${v => actions.patch({ gender: v })}/>${!data.gender && guessGender(data.name) && html`<p className="cap text-center mt-2">${T.g[guessGender(data.name)]} · ${T.g.note}</p>`}<//>
         <${Card} title=${T.w.custom}><${Customize} data=${data} actions=${actions}/><label className="cap block mt-3">${T.cv.mode}<select className="line cv-mode" value=${data.cover} onChange=${e => actions.patch({ cover: e.target.value })}>${Object.entries(T.cv.modes).map(([k, l]) => html`<option key=${k} value=${k}>${l}</option>`)}</select></label><div className="text-center mt-2"><button type="button" className=${'w-again ' + quiet} onClick=${actions.showCover}>${T.cv.show}</button></div><//>
+        <${NiyyahSettings} data=${data} actions=${actions}/>
         <${SoundSettings} data=${data} actions=${actions}/>
         <${DataDownload} data=${data} today=${today}/>
         <${MessageSettings} data=${data} actions=${actions}/>
@@ -6902,7 +6993,7 @@ function timerFields(rt) {
   const d = rt.dur || {};
   return { end: Math.max(0, Number(rt.end) || 0), left: Math.max(0, Math.round(Number(rt.left)) || 0), total: n(rt.total, 1, 180, 25),
     mode: ['focus', 'short', 'long'].includes(rt.mode) ? rt.mode : 'focus', start: Math.max(0, Number(rt.start) || 0), cycle: n(rt.cycle, 0, 1000, 0),
-    subjectId: str(rt.subjectId), item: str(rt.item), type: STYPES.includes(rt.type) ? rt.type : 'study', note: str(rt.note),
+    subjectId: str(rt.subjectId), item: str(rt.item), type: STYPES.includes(rt.type) ? rt.type : 'study', note: str(rt.note), cat: str(rt.cat),
     dur: { focus: n(d.focus, 1, 180, n(rt.total, 1, 180, 25)), short: n(d.short, 1, 60, 5), long: n(d.long, 1, 90, 15), every: n(d.every, 1, 12, 4) } };
 }
 const timeFields = x => ({ start: Number(x.start) || 0, endAt: Number(x.endAt) || 0, subjectId: str(x.subjectId), item: str(x.item), type: str(x.type), status: x.status === 'stopped' ? 'stopped' : x.status === 'done' ? 'done' : '' });
@@ -6935,7 +7026,9 @@ function FocusTimer({ data, today, actions, className = '' }) {
   useEffect(() => { if (!t.end) return; const id = setInterval(() => tick(n => n + 1), 500); return () => clearInterval(id); }, [t.end]);
   const left = timerLeft(t), active = !!t.end || !!t.left;
   const set = p => actions.patch({ timer: { ...t, ...p } });
-  const toggle = () => (t.end ? set({ end: 0, left }) : set({ end: Date.now() + left * 1000, left: 0, start: t.start || Date.now() }));
+  const cat = timerCat(data, t);
+  // تذكير النية في أول الجلسة بس، مش عند «كملي»
+  const toggle = () => (t.end ? set({ end: 0, left }) : t.left ? actions.startTimer() : askNiyyah({ cat, onStart: c => { actions.startTimer({ cat: c }); } }));
   const setDur = (k, v) => { const dur = { ...t.dur, [k]: v }; set({ dur, ...(!active && k === t.mode ? { total: v } : {}) }); };
   const subject = data.study.find(s => s.id === t.subjectId);
   const num1 = (k, max, label) => html`<label className="cap block">${label}<input inputMode="numeric" dir="ltr" className=${'line dur-' + k} value=${t.dur[k]} onChange=${e => setDur(k, Math.min(max, Math.max(1, Math.round(num(e.target.value)) || 1)))}/></label>`;
@@ -6946,6 +7039,7 @@ function FocusTimer({ data, today, actions, className = '' }) {
         <p className="clock serif text-7xl leading-none text-[var(--ink)] mt-2" dir="ltr">${pad(Math.floor(left / 60))}:${pad(left % 60)}</p>
         ${t.mode === 'focus' && html`<div className="flex justify-center gap-2 mt-3" dir="ltr">${[15, 25, 45, 60].map(m => html`<button type="button" key=${m} aria-pressed=${t.total === m} disabled=${active} onClick=${() => set({ total: m, dur: { ...t.dur, focus: m } })}
           className=${'rounded-full w-12 py-1 text-sm ' + (t.total === m ? 'bg-[var(--wine)] text-white' : 'border border-[var(--hair)]')}>${m}</button>`)}</div>`}
+        <div className="max-w-xs mx-auto mt-2 text-start"><${NiyyahSelect} data=${data} value=${cat} onChange=${v => { if (!active) set({ cat: v }); }}/></div>
         <div className="flex flex-wrap justify-center gap-2 mt-3">
           <button type="button" className=${'t-main ' + dark} onClick=${toggle}>${t.end ? T.timerPause : t.left ? T.tm.resume : T.timerStart}</button>
           ${active && t.mode === 'focus' && html`<button type="button" className=${'t-end ' + quiet} onClick=${actions.endSession}>${T.tm.endS}</button>`}
@@ -6954,9 +7048,10 @@ function FocusTimer({ data, today, actions, className = '' }) {
         </div>
         ${t.mode === 'focus' && html`<div className="grid grid-cols-2 gap-2 mt-3 text-start">
           <${SubjectSelect} data=${data} value=${t.subjectId} onChange=${v => set({ subjectId: v, item: '' })}/>
-          <label className="cap block">${T.tm.type}<select className="line t-type" value=${t.type} onChange=${e => set({ type: e.target.value })}>${STYPES.map(k => html`<option key=${k} value=${k}>${T.tm.types[k]}</option>`)}</select></label>
+          <label className="cap block">${T.tm.type}<select className="line t-type" value=${t.type} onChange=${e => set({ type: e.target.value, cat: '' })}>${STYPES.map(k => html`<option key=${k} value=${k}>${T.tm.types[k]}</option>`)}</select></label>
           <label className="cap block">${T.w.lecture}<input dir="auto" className="line" list="t-items" value=${t.item} onChange=${e => set({ item: e.target.value })}/><datalist id="t-items">${subject && [...(subject.lectures || []).map(l => l.title), ...subject.items.map(i => i.text)].map((x, i) => html`<option key=${i} value=${x}/>`)}</datalist></label>
           <label className="cap block">${T.tm.note}<input dir="auto" className="line" value=${t.note} onChange=${e => set({ note: e.target.value })}/></label></div>`}
+        <button type="button" className=${'niy-now mt-2 ' + textBtn} onClick=${() => askNiyyah({ cat, manual: true })}>${Lx('🤍 جددي نيتك', '🤍 Renew your intention')}</button>
         <p className="focus-line text-sm mt-3">${T.focusToday(focusMinutes(data, [today]))}
           <input inputMode="numeric" dir="ltr" aria-label=${T.focusGoal} value=${data.focusGoal || ''} onChange=${e => actions.patch({ focusGoal: Math.min(1440, Math.round(num(e.target.value))) })}
             className="w-12 mx-1 bg-transparent text-center border-b border-[var(--hair)]"/>${T.focusTail}</p>
@@ -7014,6 +7109,7 @@ function SleepCard({ data, today, actions }) {
   return html`<${Card} title=${T.w.sleep}>
     <div className="sleep-dial"><${Ring} size=${130} value=${min ? Math.min(100, Math.round(min / 60 / data.sleepTarget * 100)) : null} label=${min ? sleepText(min) : T.w.none}/></div>
     <div className="grid grid-cols-2 gap-2"><label className="cap block">${T.w.bed}<input type="time" className="line s-bed" value=${f.bed} onChange=${e => save({ ...f, bed: e.target.value })}/></label><label className="cap block">${T.w.wake}<input type="time" className="line s-wake" value=${f.wake} onChange=${e => save({ ...f, wake: e.target.value })}/></label></div>
+    <div className="text-center"><button type="button" className=${'niy-sleep ' + textBtn} onClick=${() => askNiyyah({ cat: 'rest', manual: true })}>${Lx('🤍 جددي نيتك قبل النوم', '🤍 Renew your intention before sleep')}</button></div>
     <label className="cap inline-flex items-center gap-2 mt-1">${T.w.target} (${T.w.h})<input inputMode="decimal" dir="ltr" className="w-12 bg-transparent text-center border-b border-[var(--hair)]" value=${data.sleepTarget} onChange=${e => actions.patch({ sleepTarget: Math.min(16, num(e.target.value)) || 8 })}/></label>
     <p className="cap mt-2">${T.w.week} · ${T.w.weekAvg}: ${got.length ? Math.round(got.reduce((s, k) => s + hours(k), 0) / got.length * 10) / 10 : '—'}</p>
     <${Bars} items=${days.map(k => ({ value: Math.round(hours(k) * 10) / 10, label: fmt(k, { weekday: 'long' }), short: String(fromKey(k).getDate()) }))}/><//>`;
@@ -7071,13 +7167,13 @@ function StudyToday({ data, today, actions, open }) {
     <label className="cap block">${T.w.lecture}<input dir="auto" className="line" list="st-items" value=${plan.item} onChange=${e => set({ item: e.target.value })}/><datalist id="st-items">${subject && [...(subject.lectures || []).map(l => l.title), ...subject.items.map(i => i.text)].map((x, i) => html`<option key=${i} value=${x}/>`)}</datalist></label>
     <label className="cap block">${T.w.planned}<input inputMode="numeric" dir="ltr" className="line st-min" value=${plan.minutes || ''} onChange=${e => set({ minutes: Math.min(1440, Math.round(num(e.target.value))) })}/></label>
     <p className="flex justify-between text-sm mt-2"><span>${T.w.actual}</span><span className="st-actual" dir="ltr">${got} / ${plan.minutes || 0}</span></p><${Bar} h="h-2" pct=${plan.minutes ? got / plan.minutes * 100 : 0}/>
-    <div className="text-center mt-2"><button type="button" className=${quiet} onClick=${() => { if (!data.timer.end && !data.timer.left) actions.patch({ timer: { ...idle(data.timer, 'focus'), subjectId: plan.subjectId, item: plan.item, type: 'study' } }); open('timer'); }}>${T.tabs.timer}</button></div><//>`;
+    <div className="text-center mt-2"><button type="button" className=${quiet} onClick=${() => { if (!data.timer.end && !data.timer.left) actions.patch({ timer: { ...idle(data.timer, 'focus'), subjectId: plan.subjectId, item: plan.item, type: 'study', cat: '' } }); open('timer'); }}>${T.tabs.timer}</button></div><//>`;
 }
 const tasksToday = (data, today) => data.tasks.filter(t => t.due === today || (!t.due && t.doneAt === today));
 function TodoToday({ data, today, actions }) {
   const list = tasksToday(data, today), left = list.filter(t => !t.doneAt).length;
   return html`<${Card} title=${T.w.todo} className="todo-today" aside=${html`<span className="todo-left cap">${T.w.left(left)}</span>`}>
-    <ul className="rows">${list.map(t => html`<li key=${t.id} className="flex items-center gap-2 py-1"><${Check} on=${!!t.doneAt} label=${T.mark + ': ' + t.title} onClick=${() => actions.toggleTask(t.id)}/><span dir="auto" className=${'flex-1 min-w-0 break-words ' + (t.doneAt ? 'line-through text-[var(--muted)]' : '')}>${t.title}</span></li>`)}</ul>
+    <ul className="rows">${list.map(t => html`<li key=${t.id} className="flex items-center gap-2 py-1"><${Check} on=${!!t.doneAt} label=${T.mark + ': ' + t.title} onClick=${() => actions.toggleTask(t.id)}/><span dir="auto" className=${'flex-1 min-w-0 break-words ' + (t.doneAt ? 'line-through text-[var(--muted)]' : '')}>${t.title}</span><${StartButton} task=${t}/></li>`)}</ul>
     <${AddLine} placeholder=${T.w.addTask} onAdd=${title => actions.saveTask({ title, project: '', due: today, habitId: '' })}/><//>`;
 }
 function dayCompletion(data, today) {
@@ -7612,6 +7708,15 @@ function App() {
       ? mapId(d.tasks, t.id, old => ({ ...old, ...t, marked: old.habitId === t.habitId ? old.marked : '' }))
       : [...d.tasks, { ...t, id: uid(), doneAt: '', marked: '' }] })),
     deleteTask: id => patch(d => ({ tasks: d.tasks.filter(t => t.id !== id) })),
+    startTimer: (extra = {}) => patch(d => { const t = d.timer; if (t.end) return {}; return { timer: { ...t, ...extra, end: Date.now() + timerLeft(t) * 1000, left: 0, start: t.start || Date.now() } }; }),
+    startTask: (id, cat) => patch(d => {
+      const task = d.tasks.find(x => x.id === id);
+      if (!task) return {};
+      const tasks = cat && cat !== task.cat ? mapId(d.tasks, id, x => ({ ...x, cat })) : d.tasks;
+      if (d.timer.end || d.timer.left) return { tasks };   // مؤقت شغال: ما نلمسوش
+      const base = idle(d.timer, cat === 'rest' ? 'short' : 'focus');
+      return { tasks, timer: { ...base, cat: cat || '', note: task.title, type: cat === 'study' ? 'study' : cat === 'work' ? 'work' : 'other', subjectId: '', item: '', end: Date.now() + base.total * 60000, start: Date.now() } };
+    }),
     toggleTask: id => patch(d => {
       const task = d.tasks.find(t => t.id === id);
       if (!task) return {};
@@ -7662,6 +7767,13 @@ function App() {
     removePhoto: id => { const vision = latest.current.vision.filter(v => v.id !== id); savePhotos(vision); patch(() => ({ vision })); }
   };
 
+  window.__data = data;
+  window.__niyNames = id => (id && (niyList(data).find(x => x.id === id) || {}).name) || '';
+  window.__startTask = task => askNiyyah({ cat: task.cat || '', title: task.title, onStart: c => {
+    const busy = !!(latest.current.timer.end || latest.current.timer.left);
+    actions.startTask(task.id, c);
+    return busy ? Lx('فيه مؤقت شغال، سبته زي ما هو', 'A timer is already running, left as it is') : Lx('المؤقت اشتغل، بالتوفيق', 'Timer started'); } });
+
   const importData = incoming => {
     let ok = true;
     const next = { ...incoming };
@@ -7704,6 +7816,7 @@ function App() {
           className=${'w-full rounded-xl px-3 py-2 mt-1 text-sm text-start ' + (on ? 'bg-[#D6249F] text-white' : 'hov')}>${T.nav[group]}</button>
           ${on && ids.includes('home') && html`<div className="side-sub ms-3 ps-2 border-s border-[var(--hair)]">${ids.map(id => html`<button type="button" key=${id} onClick=${() => open(id, 'x')} aria-current=${nav.tab === id ? 'true' : undefined}
             className=${'w-full rounded-lg px-2 py-1 mt-0.5 text-xs text-start ' + (nav.tab === id ? 'bg-[var(--surface)] font-bold' : 'hov')}>${T.tabs[id]}</button>`)}</div>`}<//>`; })}
+      <button type="button" className="side-niy w-full rounded-xl px-3 py-2 mt-1 text-sm text-start border border-[var(--hair)]" onClick=${() => askNiyyah({ manual: true, cat: '' })}>${Lx('🤍 جددي نيتك', '🤍 Renew your intention')}</button>
       ${window.pwaInstall && html`<button type="button" className="side-install w-full rounded-xl px-3 py-2 mt-1 text-sm text-start font-bold border border-[#C9A227]" onClick=${() => window.pwaInstall()}>${Lx('حمّلي التطبيق', 'Install the app')}</button>`}
       ${window.plannerAccount && html`<button type="button" className="side-account w-full rounded-xl px-3 py-2 mt-1 text-sm text-start border border-[var(--hair)]" onClick=${() => window.plannerAccount.click()}>${window.plannerAccount.text()}<small className="block text-[11px] opacity-70 break-all" dir="rtl">${window.plannerAccount.note()}</small></button>`}
       <div className="border-t border-[var(--hair)] mt-3 pt-2">${['search', 'settings'].map(id => html`<button type="button" key=${id} onClick=${() => open(id)} aria-current=${nav.tab === id ? 'page' : undefined}
@@ -7740,6 +7853,7 @@ function App() {
         </div>
         ${searching && html`<${Search} data=${data} initial=${typeof searching === 'string' ? searching : ''} onClose=${() => setSearching(false)} onGo=${(tab, focus) => { setSearching(false); open(tab, focus || 'x'); }}/>`}
       </div>
+      <${NiyyahHost} data=${data} actions=${actions}/>
       <${PrintView} data=${data} today=${today}/>
     <//>`;
 }
