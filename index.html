@@ -2822,7 +2822,8 @@ button.env-seal{cursor:pointer;animation:sealpulse 1.6s ease-in-out infinite}
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="my planner">
-<script>if('serviceWorker' in navigator && location.protocol.startsWith('http')) addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
+<script>if('serviceWorker' in navigator && location.protocol.startsWith('http')) addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+if('serviceWorker' in navigator && navigator.serviceWorker.controller){let done=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!done){done=true;location.reload();}});}</script>
 </head>
 <body>
 <div id="root"><p style="text-align:center;padding:48px 16px">جارٍ التحميل... إذا استمرت هذه الرسالة فتأكد من اتصالك بالإنترنت ثم أعد فتح الصفحة.</p></div>
@@ -3029,7 +3030,7 @@ const wantByDefault = c => (c === 'beauty' || c === 'shopping' ? 'want' : 'need'
 const amountOf = v => Math.max(0, Math.round((Number(v) || 0) * 100) / 100);
 const empty = () => ({ habits: [], tasks: [], priorities: {}, goals: [], journal: {}, manifest: [], identity: '', vision: [],
   name: '', onboarded: false, lang: 'ar', bills: [], expenses: [], remindOn: false, remindTime: '09:00', notified: '', focus: [], time: [], shopping: [], theme: 'plum',
-  reminders: [], weekReviews: {}, wheelNames: {}, myLists: {}, ...extraEmpty(), ...deenEmpty(), ...moreEmpty(), ...upEmpty(), highlights: {}, intentions: {}, hours: {}, moods: {}, note: '', focusGoal: 60, timer: timerFields({}), study: [], incomes: [], savings: [], fgoals: [], budget: {} });
+  reminders: [], weekReviews: {}, wheelNames: {}, myLists: {}, weekGoals: {}, monthGoals: {}, ...extraEmpty(), ...deenEmpty(), ...moreEmpty(), ...upEmpty(), highlights: {}, intentions: {}, hours: {}, moods: {}, note: '', focusGoal: 60, timer: timerFields({}), study: [], incomes: [], savings: [], fgoals: [], budget: {} });
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const str = v => (typeof v === 'string' ? v : '');
 const arr = v => (Array.isArray(v) ? v : []);
@@ -3043,6 +3044,8 @@ const glanceFields = raw => ({
   weekReviews: Object.fromEntries(Object.entries(gObj(raw.weekReviews)).filter(([k]) => isKey(k)).map(([k, v]) => [k, { worked: str(gObj(v).worked), drained: str(gObj(v).drained), change: str(gObj(v).change) }])),
   myLists: Object.fromEntries(['adhkar', 'nafl', 'dhikr'].filter(k => Array.isArray(gObj(raw.myLists)[k])).map(k => [k, raw.myLists[k].filter(x => x && typeof x.id === 'string' && /^(i\d+|c.+)$/.test(x.id)).map(x => (str(x.text) ? { id: x.id, text: str(x.text) } : { id: x.id }))])),
   mode: raw.mode === 'light' || raw.mode === 'dark' ? raw.mode : '',
+  weekGoals: Object.fromEntries(Object.entries(gObj(raw.weekGoals)).filter(([k, v]) => isKey(k) && str(v))),
+  monthGoals: Object.fromEntries(Object.entries(gObj(raw.monthGoals)).filter(([k, v]) => /^\d{4}-\d{2}$/.test(k) && Array.isArray(v)).map(([k, v]) => [k, v.filter(x => x && str(x.id)).map(x => ({ id: x.id, side: str(x.side), text: str(x.text) }))])),
   wheelNames: Object.fromEntries(Object.entries(gObj(raw.wheelNames)).filter(([, v]) => str(v)).map(([k, v]) => [k, str(v)]))
 });
 function sanitize(raw) {
@@ -4563,10 +4566,12 @@ function Home({ data, today, actions, open }) {
 /* ---------- اليوم: ورقة ---------- */
 function Today({ data, today, actions, focus }) {
   const [date, setDate] = useState(focus && isKey(focus) ? focus : today);
+  const was = useRef(today);
+  useEffect(() => { const old = was.current; was.current = today; setDate(x => (x === old ? today : x)); }, [today]);
   const [editing, setEditing] = useState(null);
   const d = fromKey(date);
   const list = data.priorities[date] || blank3();
-  const tasks = data.tasks.filter(t => date === today ? (t.doneAt ? t.doneAt === today : t.due && t.due <= today) : t.due === date);
+  const tasks = date === today ? tasksToday(data, today) : data.tasks.filter(t => t.due === date);
   const projects = [...new Set(data.tasks.map(t => t.project).filter(Boolean))];
   const hours = data.hours[date] || {};
   const head = text => html`<h2 className="serif ital text-2xl border-b border-[var(--hair)] mb-1">${text}</h2>`;
@@ -4625,11 +4630,25 @@ function Today({ data, today, actions, focus }) {
 }
 
 /* ---------- الأسبوع والشهر والسنة والمهام ---------- */
+/* أهداف الشهر: بوكس لكل جانب، واسم الجانب بتكتبه بنفسها */
+function MonthGoals({ data, month, actions }) {
+  const saved = data.monthGoals[month];
+  // شهر جديد: نفس أسماء الجوانب من آخر شهر قبله، والأهداف فاضية
+  const prev = Object.keys(data.monthGoals).filter(k => k < month).sort().pop();
+  const names = (prev ? data.monthGoals[prev] : []).filter(x => x.side);
+  const list = saved || (names.length ? names.map(x => ({ id: x.id, side: x.side, text: '' })) : [{ id: 'first', side: '', text: '' }]);
+  const save = next => actions.patch({ monthGoals: { ...data.monthGoals, [month]: next } });
+  const edit = (id, p) => save(list.map(x => x.id === id ? { ...x, ...p } : x));
+  return html`<section className="month-goals mb-5"><h2 className="serif text-2xl mb-2">${Lx('أهداف الشهر', 'This month’s goals')}</h2>
+    <${Grid}>${list.map(g => html`<div key=${month + g.id} className="mg-box card p-4">
+      <div className="flex items-center gap-2 border-b border-[var(--hair)] mb-2"><input dir="auto" maxLength="60" className="mg-side flex-1 min-w-0 bg-transparent serif text-xl py-1 focus:outline-none" aria-label=${Lx('اسم الجانب', 'Area name')} placeholder=${Lx('اكتبي اسم الجانب', 'Name the area')} value=${g.side} onChange=${e => edit(g.id, { side: e.target.value })}/>
+        ${list.length > 1 && html`<${DeleteButton} label=${T.del + ' ' + (g.side || Lx('الجانب', 'area'))} onConfirm=${() => save(list.filter(x => x.id !== g.id))}/>`}</div>
+      <textarea rows="5" dir="auto" maxLength="3000" className="mg-text w-full bg-transparent resize-y leading-loose focus:outline-none" aria-label=${g.side || Lx('أهداف الجانب', 'Goals')} placeholder=${Lx('الأهداف…', 'Goals…')} value=${g.text} onChange=${e => edit(g.id, { text: e.target.value })}></textarea></div>`)}<//>
+    <div className="text-center mt-3"><button type="button" className=${'mg-add ' + quiet} onClick=${() => save([...list, { id: uid(), side: '', text: '' }])}>${Lx('+ جانب جديد', '+ New area')}</button></div></section>`;
+}
 function Week({ data, today, actions }) {
   const [anchor, setAnchor] = useState(today);
-  const [editing, setEditing] = useState(null);
   const days = weekKeys(anchor);
-  const projects = [...new Set(data.tasks.map(t => t.project).filter(Boolean))];
   return html`
     <div><${PageHead} title=${T.tabs.week}/>
       <div className="flex items-center justify-between mb-3">
@@ -4637,19 +4656,15 @@ function Week({ data, today, actions }) {
         <span className="serif text-xl">${fmt(days[0], { day: 'numeric', month: 'long' })} – ${fmt(days[6], { day: 'numeric', month: 'long' })}</span>
         <button type="button" className=${iconBtn} aria-label=${T.nextWeek} onClick=${() => setAnchor(addDays(anchor, 7))}><span className="rtl:-scale-x-100"><${Icon} d=${I.next}/></span></button>
       </div>
+      <div className="mb-5 week-goals"><${Card} title=${Lx('أهداف الأسبوع', 'This week’s goals')}>
+        <textarea rows="10" dir="auto" maxLength="4000" value=${data.weekGoals[days[0]] || ''} aria-label=${Lx('أهداف الأسبوع', 'This week’s goals')} placeholder=${Lx('اكتبي كل أهداف الأسبوع هنا', 'Write all your goals for the week')}
+          onChange=${e => actions.patch({ weekGoals: { ...data.weekGoals, [days[0]]: e.target.value } })} className="w-full bg-transparent resize-y leading-loose text-lg focus:outline-none"></textarea><//></div>
       <div className="mb-5"><${Highlight} data=${data} date=${anchor} actions=${actions}/></div>
-      <${Grid}>
-        ${days.map(k => html`<${Card} key=${k} title=${fmt(k, { weekday: 'long' })} aside=${html`<span className=${'serif text-2xl rounded-full w-10 text-center ' + (k === today ? 'bg-[#D6249F] text-white' : '')}>${fromKey(k).getDate()}</span>`}>
-          <ul className="rows">${data.tasks.filter(t => t.due === k).map(t => html`<${TaskRow} key=${t.id} task=${t} today=${today} habits=${data.habits} actions=${actions} onEdit=${setEditing}/>`)}</ul>
-          <${AddLine} placeholder=${T.addOn(fmt(k, { weekday: 'long' }))} onAdd=${title => actions.saveTask({ title, project: '', due: k, habitId: '' })}/>
-        <//>`)}
-      <//>
       ${Object.keys(data.highlights).some(k => k !== days[0]) && html`<div className="mt-5"><${Card} title=${T.pastHighlights}>
         <ul className="rows">${Object.keys(data.highlights).filter(k => k !== days[0]).sort().reverse().map(k => html`<li key=${k} className="py-2">
           <button type="button" className="w-full text-start" onClick=${() => { setAnchor(k); window.scrollTo(0, 0); }}>
             <span className="cap block">${fmt(k, { day: 'numeric', month: 'long', year: 'numeric' })}</span><span dir="auto" className="block break-words">${data.highlights[k]}</span></button></li>`)}</ul>
       <//></div>`}
-      ${editing && html`<${TaskForm} task=${editing} projects=${projects} habits=${data.habits} onSave=${actions.saveTask} onClose=${() => setEditing(null)}/>`}
     </div>`;
 }
 
@@ -4663,6 +4678,7 @@ function Month({ data, today, actions, open, focus }) {
   const tasks = data.tasks.filter(t => t.due === sel), bills = data.bills.filter(b => b.next === sel && !(b.repeat === 'once' && b.paidFor));
   return html`
     <div><${PageHead} title=${T.tabs.month}/>
+      <${MonthGoals} data=${data} month=${month} actions=${actions}/>
       <div className="card p-3 md:p-5">
         <div className="flex items-center justify-between">
           <button type="button" className=${iconBtn} aria-label=${T.prevMonthBtn} onClick=${() => shift(-1)}><span className="rtl:-scale-x-100"><${Icon} d=${I.prev}/></span></button>
@@ -7057,7 +7073,7 @@ function StudyToday({ data, today, actions, open }) {
     <p className="flex justify-between text-sm mt-2"><span>${T.w.actual}</span><span className="st-actual" dir="ltr">${got} / ${plan.minutes || 0}</span></p><${Bar} h="h-2" pct=${plan.minutes ? got / plan.minutes * 100 : 0}/>
     <div className="text-center mt-2"><button type="button" className=${quiet} onClick=${() => { if (!data.timer.end && !data.timer.left) actions.patch({ timer: { ...idle(data.timer, 'focus'), subjectId: plan.subjectId, item: plan.item, type: 'study' } }); open('timer'); }}>${T.tabs.timer}</button></div><//>`;
 }
-const tasksToday = (data, today) => data.tasks.filter(t => (t.doneAt ? t.doneAt === today : t.due && t.due <= today));
+const tasksToday = (data, today) => data.tasks.filter(t => t.due === today || (!t.due && t.doneAt === today));
 function TodoToday({ data, today, actions }) {
   const list = tasksToday(data, today), left = list.filter(t => !t.doneAt).length;
   return html`<${Card} title=${T.w.todo} className="todo-today" aside=${html`<span className="todo-left cap">${T.w.left(left)}</span>`}>

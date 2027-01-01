@@ -177,6 +177,8 @@ This typically indicates that your device does not have a healthy Internet conne
         var base = parse(get(BASE)) || undefined;
         var merged = !remote.state ? local : local === undefined ? remote.state : merge(base, local, remote.state);
         if (merged === undefined) return;
+        // جهاز على نسخة أقدم ما يمسحش خانات ما يعرفهاش
+        if (remote.state && remote.state.main && merged.main) Object.keys(remote.state.main).forEach(function (k) { if (merged.main[k] === undefined) merged.main[k] = remote.state.main[k]; });
         if (!eq(merged, local)) apply(merged, blobs);
         seen = (get(STORE) || '') + (get(PHOTOS) || '');
         if (eq(merged, remote.state)) { put(BASE, JSON.stringify(merged)); return; }
