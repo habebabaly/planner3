@@ -3427,18 +3427,19 @@ function ClosingForm({ data, today, actions, onClose, onSaved }) {
   const saved = data.closes[today] || {};
   const [thanks, setThanks] = useState(saved.thanks || ''), [next, setNext] = useState(saved.next || ''), [move, setMove] = useState({});
   const tasks = tasksToday(data, today), done = tasks.filter(t => t.doneAt), left = tasks.filter(t => !t.doneAt);
-  const habits = data.habits.filter(h => h.log[today]);
+  const habits = data.habits.filter(h => h.log[today]), missed = data.habits.filter(h => !h.log[today]);
   const head = text => html`<h3 className="serif text-xl border-b border-[var(--hair)] mb-1">${text}</h3>`;
-  const submit = e => { e.preventDefault(); actions.closeDay(thanks.trim(), next.trim(), Object.keys(move).filter(id => move[id])); onSaved(); onClose(); };
+  const submit = e => { e.preventDefault(); actions.closeDay(thanks.trim(), next.trim(), Object.keys(move).filter(id => move[id] === 'next'), Object.keys(move).filter(id => move[id] === 'drop')); onSaved(); onClose(); };
   return html`<${Sheet} title=${Lx('قفلة اليوم', 'Close the day')} onClose=${onClose}>
     <form onSubmit=${submit} className="close-form space-y-4">
       <section className="close-done">${head(Lx('اللي خلصتيه النهارده', 'What you finished'))}
         ${done.length || habits.length ? html`<ul>${[...done.map(t => t.title), ...habits.map(h => h.name)].map((x, i) => html`<li key=${i} dir="auto" className="py-0.5">✓ ${x}</li>`)}</ul>`
           : html`<p className="cap">${Lx('لسه مفيش حاجة متعلّمة، وعادي. بكرة يوم جديد.', 'Nothing ticked yet, and that is fine.')}</p>`}</section>
-      ${left.length > 0 && html`<section className="close-left">${head(Lx('اللي لسه', 'Still open'))}
+      ${(left.length > 0 || missed.length > 0) && html`<section className="close-left">${head(Lx('اللي ما خلصتيهوش', 'Not finished'))}
         <ul>${left.map(t => html`<li key=${t.id} data-task=${t.id} className="flex items-center gap-2 py-1"><span dir="auto" className="flex-1 min-w-0 break-words">${t.title}</span>
-          ${[[true, Lx('بكرة', 'Tomorrow')], [false, Lx('سيبيها', 'Leave it')]].map(([v, l]) => html`<button type="button" key=${l} aria-pressed=${!!move[t.id] === v} onClick=${() => setMove({ ...move, [t.id]: v })}
-            className=${'shrink-0 rounded-full border px-3 py-1 text-xs ' + (!!move[t.id] === v ? 'bg-[var(--wine)] text-white border-transparent' : 'border-[var(--hair)]')}>${l}</button>`)}</li>`)}</ul></section>`}
+          ${[['next', Lx('ضيفيها لبكرة', 'Tomorrow')], ['drop', Lx('الغيها', 'Cancel it')]].map(([v, l]) => html`<button type="button" key=${v} data-act=${v} aria-pressed=${move[t.id] === v} onClick=${() => setMove({ ...move, [t.id]: move[t.id] === v ? '' : v })}
+            className=${'shrink-0 rounded-full border px-3 py-1 text-xs ' + (move[t.id] === v ? 'bg-[var(--wine)] text-white border-transparent' : 'border-[var(--hair)]')}>${l}</button>`)}</li>`)}</ul>
+        <ul className="close-missed">${missed.map(h => html`<li key=${h.id} dir="auto" className="py-0.5">○ ${h.name}</li>`)}</ul></section>`}
       <label className="block">${head(Lx('الحمد لله على…', 'I am grateful for…'))}<input dir="auto" maxLength="200" className="line close-thanks text-[var(--ink)]" value=${thanks} onChange=${e => setThanks(e.target.value)}/></label>
       <label className="block">${head(Lx('أهم حاجة بكرة', 'The one thing for tomorrow'))}<input dir="auto" maxLength="200" className="line close-next text-[var(--ink)]" value=${next} onChange=${e => setNext(e.target.value)}/></label>
       <button className=${'close-save w-full ' + dark}>${Lx('اقفلي يومي', 'Close my day')}</button>
@@ -7759,8 +7760,8 @@ function App() {
     saveTask: t => patch(d => ({ tasks: t.id
       ? mapId(d.tasks, t.id, old => ({ ...old, ...t, marked: old.habitId === t.habitId ? old.marked : '' }))
       : [...d.tasks, { ...t, id: uid(), doneAt: '', marked: '' }] })),
-    closeDay: (thanks, next, moveIds) => patch(d => { const to = addDays(today, 1);
-      return { closes: { ...d.closes, [today]: { thanks, next } }, tasks: d.tasks.map(t => moveIds.includes(t.id) && !t.doneAt ? { ...t, due: to, moved: [...(t.moved || []), today] } : t) }; }),
+    closeDay: (thanks, next, moveIds, dropIds = []) => patch(d => { const to = addDays(today, 1);
+      return { closes: { ...d.closes, [today]: { thanks, next } }, tasks: d.tasks.filter(t => t.doneAt || !dropIds.includes(t.id)).map(t => moveIds.includes(t.id) && !t.doneAt ? { ...t, due: to, moved: [...(t.moved || []), today] } : t) }; }),
     deleteTask: id => patch(d => ({ tasks: d.tasks.filter(t => t.id !== id) })),
     startTimer: (extra = {}) => patch(d => { const t = d.timer; if (t.end) return {}; return { timer: { ...t, ...extra, end: Date.now() + timerLeft(t) * 1000, left: 0, start: t.start || Date.now() } }; }),
     startTask: (id, cat) => patch(d => {
