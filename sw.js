@@ -1,4 +1,4 @@
-const CACHE = 'p3-v9';
+const CACHE = 'p3-v10';
 const PAGE = ['./', 'index.html', 'firebase.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 const FONTS = ['https://fonts.googleapis.com', 'https://fonts.gstatic.com'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(PAGE)).then(() => self.skipWaiting())));

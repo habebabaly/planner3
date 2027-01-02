@@ -1039,10 +1039,6 @@ video {
   width: 5rem;
 }
 
-.w-24 {
-  width: 6rem;
-}
-
 .w-3 {
   width: 0.75rem;
 }
@@ -1295,10 +1291,6 @@ video {
   gap: 1.5rem;
 }
 
-.gap-8 {
-  gap: 2rem;
-}
-
 .gap-\[2px\] {
   gap: 2px;
 }
@@ -1399,6 +1391,10 @@ video {
 
 .whitespace-nowrap {
   white-space: nowrap;
+}
+
+.whitespace-pre-line {
+  white-space: pre-line;
 }
 
 .whitespace-pre-wrap {
@@ -3051,7 +3047,7 @@ const wantByDefault = c => (c === 'beauty' || c === 'shopping' ? 'want' : 'need'
 const amountOf = v => Math.max(0, Math.round((Number(v) || 0) * 100) / 100);
 const empty = () => ({ habits: [], tasks: [], priorities: {}, goals: [], journal: {}, manifest: [], identity: '', vision: [],
   name: '', onboarded: false, lang: 'ar', bills: [], expenses: [], remindOn: false, remindTime: '09:00', notified: '', focus: [], time: [], shopping: [], theme: 'plum',
-  reminders: [], niyyah: { text: {}, off: {}, custom: [] }, weekReviews: {}, wheelNames: {}, myLists: {}, weekGoals: {}, monthGoals: {}, ...extraEmpty(), ...deenEmpty(), ...moreEmpty(), ...upEmpty(), highlights: {}, intentions: {}, hours: {}, moods: {}, note: '', focusGoal: 60, timer: timerFields({}), study: [], incomes: [], savings: [], fgoals: [], budget: {} });
+  reminders: [], closes: {}, words: [], niyyah: { text: {}, off: {}, custom: [] }, weekReviews: {}, wheelNames: {}, myLists: {}, weekGoals: {}, monthGoals: {}, ...extraEmpty(), ...deenEmpty(), ...moreEmpty(), ...upEmpty(), highlights: {}, intentions: {}, hours: {}, moods: {}, note: '', focusGoal: 60, timer: timerFields({}), study: [], incomes: [], savings: [], fgoals: [], budget: {} });
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const str = v => (typeof v === 'string' ? v : '');
 const arr = v => (Array.isArray(v) ? v : []);
@@ -3068,6 +3064,8 @@ const glanceFields = raw => ({
   weekGoals: Object.fromEntries(Object.entries(gObj(raw.weekGoals)).filter(([k, v]) => isKey(k) && str(v))),
   monthGoals: Object.fromEntries(Object.entries(gObj(raw.monthGoals)).filter(([k, v]) => /^\d{4}-\d{2}$/.test(k) && Array.isArray(v)).map(([k, v]) => [k, v.filter(x => x && str(x.id)).map(x => ({ id: x.id, side: str(x.side), text: str(x.text) }))])),
   niyyah: (n => ({ text: Object.fromEntries(Object.entries(gObj(n.text)).filter(([, v]) => str(v))), off: Object.fromEntries(Object.entries(gObj(n.off)).filter(([, v]) => v === true)), custom: arr(n.custom).filter(x => x && str(x.id)).map(x => ({ id: x.id, name: str(x.name) })) }))(gObj(raw.niyyah)),
+  closes: Object.fromEntries(Object.entries(gObj(raw.closes)).filter(([k]) => isKey(k)).map(([k, v]) => [k, { thanks: str(gObj(v).thanks), next: str(gObj(v).next) }])),
+  words: arr(raw.words).filter(x => x && str(x.id) && str(x.text)).map(x => ({ id: x.id, text: x.text })),
   wheelNames: Object.fromEntries(Object.entries(gObj(raw.wheelNames)).filter(([, v]) => str(v)).map(([k, v]) => [k, str(v)]))
 });
 function sanitize(raw) {
@@ -3421,6 +3419,63 @@ function NiyyahSettings({ data, actions }) {
 }
 const NiyyahSelect = ({ data, value, onChange, label }) => html`<label className="cap block">${label || Lx('النشاط (للنية)', 'Activity (intention)')}<select className="line niy-select text-[var(--ink)]" value=${value} onChange=${e => onChange(e.target.value)}><option value="">${T.none}</option>${niyList(data).map(c => html`<option key=${c.id} value=${c.id}>${c.name}</option>`)}</select></label>`;
 const StartButton = ({ task }) => (window.__startTask && !task.doneAt ? html`<button type="button" className="task-start" aria-label=${Lx('ابدئي', 'Start') + ': ' + task.title} onClick=${() => window.__startTask(task)}>▶</button>` : null);
+
+/* ---------- قفلة اليوم + افتكري كلامك ---------- */
+let openClosing = () => {}, showMyWords = () => {};
+
+function ClosingForm({ data, today, actions, onClose, onSaved }) {
+  const saved = data.closes[today] || {};
+  const [thanks, setThanks] = useState(saved.thanks || ''), [next, setNext] = useState(saved.next || ''), [move, setMove] = useState({});
+  const tasks = tasksToday(data, today), done = tasks.filter(t => t.doneAt), left = tasks.filter(t => !t.doneAt);
+  const habits = data.habits.filter(h => h.log[today]);
+  const head = text => html`<h3 className="serif text-xl border-b border-[var(--hair)] mb-1">${text}</h3>`;
+  const submit = e => { e.preventDefault(); actions.closeDay(thanks.trim(), next.trim(), Object.keys(move).filter(id => move[id])); onSaved(); onClose(); };
+  return html`<${Sheet} title=${Lx('قفلة اليوم', 'Close the day')} onClose=${onClose}>
+    <form onSubmit=${submit} className="close-form space-y-4">
+      <section className="close-done">${head(Lx('اللي خلصتيه النهارده', 'What you finished'))}
+        ${done.length || habits.length ? html`<ul>${[...done.map(t => t.title), ...habits.map(h => h.name)].map((x, i) => html`<li key=${i} dir="auto" className="py-0.5">✓ ${x}</li>`)}</ul>`
+          : html`<p className="cap">${Lx('لسه مفيش حاجة متعلّمة، وعادي. بكرة يوم جديد.', 'Nothing ticked yet, and that is fine.')}</p>`}</section>
+      ${left.length > 0 && html`<section className="close-left">${head(Lx('اللي لسه', 'Still open'))}
+        <ul>${left.map(t => html`<li key=${t.id} data-task=${t.id} className="flex items-center gap-2 py-1"><span dir="auto" className="flex-1 min-w-0 break-words">${t.title}</span>
+          ${[[true, Lx('بكرة', 'Tomorrow')], [false, Lx('سيبيها', 'Leave it')]].map(([v, l]) => html`<button type="button" key=${l} aria-pressed=${!!move[t.id] === v} onClick=${() => setMove({ ...move, [t.id]: v })}
+            className=${'shrink-0 rounded-full border px-3 py-1 text-xs ' + (!!move[t.id] === v ? 'bg-[var(--wine)] text-white border-transparent' : 'border-[var(--hair)]')}>${l}</button>`)}</li>`)}</ul></section>`}
+      <label className="block">${head(Lx('الحمد لله على…', 'I am grateful for…'))}<input dir="auto" maxLength="200" className="line close-thanks text-[var(--ink)]" value=${thanks} onChange=${e => setThanks(e.target.value)}/></label>
+      <label className="block">${head(Lx('أهم حاجة بكرة', 'The one thing for tomorrow'))}<input dir="auto" maxLength="200" className="line close-next text-[var(--ink)]" value=${next} onChange=${e => setNext(e.target.value)}/></label>
+      <button className=${'close-save w-full ' + dark}>${Lx('اقفلي يومي', 'Close my day')}</button>
+    </form><//>`;
+}
+function ClosingHost({ data, today, actions }) {
+  const [on, setOn] = useState(false), [word, setWord] = useState(''), [toast, setToast] = useState('');
+  const latest = useRef(data); latest.current = data;
+  openClosing = () => setOn(true);
+  showMyWords = () => { const list = latest.current.words; if (list.length) setWord(list[Math.floor(Math.random() * list.length)].text); };
+  useEffect(() => { if (!toast) return; const id = setTimeout(() => setToast(''), 4000); return () => clearTimeout(id); }, [toast]);
+  return html`<${React.Fragment}>
+    ${on && html`<${ClosingForm} data=${data} today=${today} actions=${actions} onClose=${() => setOn(false)} onSaved=${() => setToast(Lx('يومك اتقفل. تصبحي على خير.', 'Day closed. Good night.'))}/>`}
+    ${word && html`<${Sheet} title=${Lx('افتكري كلامك', 'Remember your words')} onClose=${() => setWord('')}>
+      <div className="my-word text-center"><p className="cap mb-2">${Lx('إنتي اللي كتبتي ده لنفسك:', 'You wrote this to yourself:')}</p><p dir="auto" className="serif text-2xl leading-loose whitespace-pre-line break-words">${word}</p>
+        <button type="button" className=${'mt-4 ' + dark} onClick=${() => setWord('')}>${Lx('افتكرت', 'I remember')}</button></div><//>`}
+    ${toast && html`<div className="niy-toast" role="status">${toast}</div>`}
+  <//>`;
+}
+function ClosingCards({ data, today }) {
+  const [, tick] = useState(0);
+  useEffect(() => { const id = setInterval(() => tick(n => n + 1), 60000); return () => clearInterval(id); }, []);
+  const next = (data.closes[addDays(today, -1)] || {}).next;
+  return html`<${React.Fragment}>
+    ${next && html`<section className="card next-thing p-4 text-center"><p className="cap">${Lx('أهم حاجة النهارده (كتبتيها امبارح)', 'Today’s one thing (you wrote it yesterday)')}</p><p dir="auto" className="serif text-2xl break-words">${next}</p></section>`}
+    ${new Date().getHours() >= 19 && !data.closes[today] && html`<section className="card close-invite p-4 text-center"><p className="serif text-2xl">${Lx('🌙 وقت قفلة اليوم', '🌙 Time to close the day')}</p><p className="cap mb-2">${Lx('دقيقتين بس', 'Two minutes')}</p>
+      <button type="button" className=${'close-open ' + dark} onClick=${() => openClosing()}>${Lx('اقفلي يومك', 'Close your day')}</button></section>`}
+  <//>`;
+}
+function MyWords({ data, actions }) {
+  const [text, setText] = useState('');
+  const add = e => { e.preventDefault(); if (!text.trim()) return; actions.patch({ words: [...data.words, { id: uid(), text: text.trim() }] }); setText(''); };
+  return html`<details className="my-words mt-3"><summary className="cap cursor-pointer">${Lx('افتكري كلامك', 'Remember your words')} (${data.words.length})</summary>
+    <p className="cap mt-1">${Lx('اكتبي لنفسك كلام وإنتي مرتاحة، ولما تختاري إن مزاجك وحش هيطلعلك.', 'Write to yourself on a good day; it shows when you feel low.')}</p>
+    <ul className="rows">${data.words.map(w => html`<li key=${w.id} className="flex items-center gap-2 py-1"><span dir="auto" className="flex-1 min-w-0 break-words whitespace-pre-line">${w.text}</span><${DeleteButton} label=${T.del + ': ' + w.text} onConfirm=${() => actions.patch({ words: data.words.filter(x => x.id !== w.id) })}/></li>`)}</ul>
+    <form onSubmit=${add} className="flex gap-2 mt-2"><input dir="auto" maxLength="300" className="line words-new flex-1 min-w-0 text-[var(--ink)]" aria-label=${Lx('جملة جديدة لنفسك', 'A new line to yourself')} placeholder=${Lx('جملة لنفسك…', 'A line to yourself…')} value=${text} onChange=${e => setText(e.target.value)}/><button className=${'words-add ' + quiet}>${Lx('ضيفي', 'Add')}</button></form></details>`;
+}
 
 /* ---------- قوايمي: الأذكار والسنن والسبحة تتعدل ---------- */
 const listOf = (data, kind, names) => data.myLists[kind] || names.map((_, i) => ({ id: 'i' + i }));
@@ -4431,7 +4486,7 @@ function MoodCard({ data, today, actions, className = '' }) {
   const row = (key, names) => html`
     <p className="cap mt-2 mb-1">${key === 'mood' ? T.mood : T.energy}</p>
     <div className="grid grid-cols-5 gap-1">
-      ${names.map((n, i) => html`<button type="button" key=${i} aria-pressed=${now[key] === i + 1} onClick=${() => actions.setMood(today, key, i + 1)}
+      ${names.map((n, i) => html`<button type="button" key=${i} aria-pressed=${now[key] === i + 1} onClick=${() => { actions.setMood(today, key, i + 1); if (key === 'mood' && i < 2 && now[key] !== i + 1) showMyWords(); }}
         className=${'rounded-xl py-2 text-xs ' + (now[key] === i + 1 ? 'bg-[var(--wine)] text-white' : 'border border-[var(--hair)]')}>${n}</button>`)}
     </div>`;
   return html`<${Card} title=${T.tabs.mood} className=${className}>${row('mood', T.moods)}${row('energy', T.energies)}<//>`;
@@ -4631,6 +4686,7 @@ function Home({ data, today, actions, open }) {
   return html`
     <div className="glance space-y-5 mt-5">
       <${GlanceToday} ...${p}/>
+      <${ClosingCards} ...${p}/>
       <${AyahHero} data=${data} today=${today}/>
       <${ResetBanner} data=${data} today=${today} open=${open}/>
       <${ProgressCards} ...${p}/>
@@ -4685,7 +4741,7 @@ function Today({ data, today, actions, focus }) {
         </div>
         <button type="button" className=${iconBtn + ' !w-8'} aria-label=${T.nextWeek} onClick=${() => setDate(addDays(date, 7))}><span className="rtl:-scale-x-100"><${Icon} d=${I.next}/></span></button>
       </div>
-      <div className="grid md:grid-cols-2 gap-8 mt-6">
+      <div className="mt-6">
         <div className="space-y-7 min-w-0">
           <section>${head(T.topThree)}
             <ol className="rows">
@@ -4709,11 +4765,7 @@ function Today({ data, today, actions, focus }) {
             <${AddLine} placeholder=${T.todayTaskPh} onAdd=${title => actions.saveTask({ title, project: '', due: date, habitId: '' })}/>
           </section>
         </div>
-        <section className="min-w-0">${head(T.hourly)}
-          ${Array.from({ length: 18 }, (_, i) => i + 6).map(h => html`<label key=${date + h} className="flex items-center gap-2 border-b border-[var(--hair)]">
-            <span className="hour-label text-[var(--muted)] w-24 shrink-0 whitespace-nowrap"><span className="serif text-xl text-[var(--ink)]">${h % 12 || 12}</span> <span className="text-xs">${h < 12 ? T.x.am : T.x.pm}</span></span>
-            <input dir="auto" className="hour flex-1 min-w-0 bg-transparent py-1.5" maxLength="120" value=${hours[h] || ''} onChange=${e => actions.setHour(date, h, e.target.value)}/></label>`)}
-        </section>
+        
       </div>
       ${editing && html`<${TaskForm} task=${editing} projects=${projects} habits=${data.habits} onSave=${actions.saveTask} onClose=${() => setEditing(null)}/>`}
     </div>`;
@@ -7118,8 +7170,8 @@ const FEELS = [{ mood: 3, energy: 1 }, { mood: 2, energy: 2 }, { mood: 3, energy
 function FeelCard({ data, today, actions }) {
   const now = (data.moods[today] || {}).feel || 0;
   return html`<section className="feel card p-4"><h2 className="serif ital text-2xl mb-2 text-center">${T.w.feel}</h2>
-    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">${T.w.feels.map((n, i) => html`<button type="button" key=${i} aria-pressed=${now === i + 1} onClick=${() => actions.setFeel(today, now === i + 1 ? 0 : i + 1)}
-      className=${'rounded-xl py-2 text-sm ' + (now === i + 1 ? 'bg-[var(--wine)] text-white' : 'border border-[var(--hair)]')}>${n}</button>`)}</div></section>`;
+    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">${T.w.feels.map((n, i) => html`<button type="button" key=${i} aria-pressed=${now === i + 1} onClick=${() => { actions.setFeel(today, now === i + 1 ? 0 : i + 1); if (i < 2 && now !== i + 1) showMyWords(); }}
+      className=${'rounded-xl py-2 text-sm ' + (now === i + 1 ? 'bg-[var(--wine)] text-white' : 'border border-[var(--hair)]')}>${n}</button>`)}</div><${MyWords} data=${data} actions=${actions}/></section>`;
 }
 const topOf = (data, k) => (data.priorities[k] || blank3());
 function TopThree({ data, today, actions }) {
@@ -7707,6 +7759,8 @@ function App() {
     saveTask: t => patch(d => ({ tasks: t.id
       ? mapId(d.tasks, t.id, old => ({ ...old, ...t, marked: old.habitId === t.habitId ? old.marked : '' }))
       : [...d.tasks, { ...t, id: uid(), doneAt: '', marked: '' }] })),
+    closeDay: (thanks, next, moveIds) => patch(d => { const to = addDays(today, 1);
+      return { closes: { ...d.closes, [today]: { thanks, next } }, tasks: d.tasks.map(t => moveIds.includes(t.id) && !t.doneAt ? { ...t, due: to, moved: [...(t.moved || []), today] } : t) }; }),
     deleteTask: id => patch(d => ({ tasks: d.tasks.filter(t => t.id !== id) })),
     startTimer: (extra = {}) => patch(d => { const t = d.timer; if (t.end) return {}; return { timer: { ...t, ...extra, end: Date.now() + timerLeft(t) * 1000, left: 0, start: t.start || Date.now() } }; }),
     startTask: (id, cat) => patch(d => {
@@ -7816,6 +7870,7 @@ function App() {
           className=${'w-full rounded-xl px-3 py-2 mt-1 text-sm text-start ' + (on ? 'bg-[#D6249F] text-white' : 'hov')}>${T.nav[group]}</button>
           ${on && ids.includes('home') && html`<div className="side-sub ms-3 ps-2 border-s border-[var(--hair)]">${ids.map(id => html`<button type="button" key=${id} onClick=${() => open(id, 'x')} aria-current=${nav.tab === id ? 'true' : undefined}
             className=${'w-full rounded-lg px-2 py-1 mt-0.5 text-xs text-start ' + (nav.tab === id ? 'bg-[var(--surface)] font-bold' : 'hov')}>${T.tabs[id]}</button>`)}</div>`}<//>`; })}
+      <button type="button" className="side-close w-full rounded-xl px-3 py-2 mt-1 text-sm text-start border border-[var(--hair)]" onClick=${() => openClosing()}>${Lx('🌙 قفلة اليوم', '🌙 Close the day')}</button>
       <button type="button" className="side-niy w-full rounded-xl px-3 py-2 mt-1 text-sm text-start border border-[var(--hair)]" onClick=${() => askNiyyah({ manual: true, cat: '' })}>${Lx('🤍 جددي نيتك', '🤍 Renew your intention')}</button>
       ${window.pwaInstall && html`<button type="button" className="side-install w-full rounded-xl px-3 py-2 mt-1 text-sm text-start font-bold border border-[#C9A227]" onClick=${() => window.pwaInstall()}>${Lx('حمّلي التطبيق', 'Install the app')}</button>`}
       ${window.plannerAccount && html`<button type="button" className="side-account w-full rounded-xl px-3 py-2 mt-1 text-sm text-start border border-[var(--hair)]" onClick=${() => window.plannerAccount.click()}>${window.plannerAccount.text()}<small className="block text-[11px] opacity-70 break-all" dir="rtl">${window.plannerAccount.note()}</small></button>`}
@@ -7854,6 +7909,7 @@ function App() {
         ${searching && html`<${Search} data=${data} initial=${typeof searching === 'string' ? searching : ''} onClose=${() => setSearching(false)} onGo=${(tab, focus) => { setSearching(false); open(tab, focus || 'x'); }}/>`}
       </div>
       <${NiyyahHost} data=${data} actions=${actions}/>
+      <${ClosingHost} data=${data} today=${today} actions=${actions}/>
       <${PrintView} data=${data} today=${today}/>
     <//>`;
 }
